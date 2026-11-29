@@ -18,7 +18,7 @@ import { isFinancePartner } from '@/lib/partners';
 import { inspectDepositFix, fixDeposit, ownerWords } from '@/lib/utils/depositFix';
 import { checkReferral } from '@/lib/utils/referralRules';
 import { describeDiamondUpgrade, applyDiamondUpgrade } from '@/lib/utils/diamondFee';
-import { isDostiKhataOwner, dostiKhataPayoutRecorded, dostiKhataPayoutReversed } from '@/lib/utils/dostiKhata';
+import { dostiKhataPayoutRecorded, dostiKhataPayoutReversed } from '@/lib/utils/dostiKhata';
 
 /**
  * TWO-PERSON APPROVALS
@@ -552,8 +552,9 @@ async function performAction(action, payload, { requester, approver = null, appr
     out.after = { payoutId: sid(tx._id), userId: sid(p.userId), amountUSDT: num(p.amount), note: p.note || '', ...(forMonth ? { forMonth } : {}) };
     out.entity = 'payout';
     out.entityId = sid(tx._id);
-    // a linked person's own payout also goes into HIS Dosti Khata tracker, with his own key (never blocks or fails this)
-    if (isDostiKhataOwner(p.userId)) await dostiKhataPayoutRecorded(tx._id);
+    // if this person connected Dosti Khata (Profile → Connectors), the payout goes into HIS tracker,
+    // with his own key only (never blocks or fails this)
+    await dostiKhataPayoutRecorded(tx._id);
     try {
       const { sendPushToUser } = await import('@/lib/utils/push');
       sendPushToUser(p.userId, {
@@ -685,7 +686,7 @@ async function performAction(action, payload, { requester, approver = null, appr
     out.entity = 'payout';
     out.entityId = sid(tx._id);
     // taken back in that person's Dosti Khata tracker too (never blocks or fails this)
-    if (isDostiKhataOwner(tx.userId)) await dostiKhataPayoutReversed(tx._id);
+    await dostiKhataPayoutReversed(tx._id);
     try {
       const { sendPushToUser } = await import('@/lib/utils/push');
       sendPushToUser(tx.userId, {

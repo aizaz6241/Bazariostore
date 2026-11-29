@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useAuth } from './AuthProvider';
 import WalletModal from './WalletModal';
+import ProfileModal from './ProfileModal';
 import {
   LayoutDashboard,
   MessageSquare,
@@ -48,6 +49,8 @@ export default function AppNavbar() {
 
   // Wallet Statement Modal State
   const [isWalletModalOpen, setIsWalletModalOpen] = useState(false);
+  // Profile (tap the round letter): Connectors → Dosti Khata
+  const [isProfileOpen, setIsProfileOpen] = useState(false);
 
   // Desktop dropdown (Team / Money / Insights) that is open right now
   const [openGroup, setOpenGroup] = useState(null);
@@ -293,9 +296,15 @@ export default function AppNavbar() {
 
             {/* User Info */}
             <div className="flex items-center space-x-1.5 sm:space-x-2 pl-2 border-l border-slate-200">
-              <div className="w-9 h-9 rounded-full bg-slate-100 border border-slate-200 flex items-center justify-center text-slate-700 font-semibold text-sm">
+              <button
+                type="button"
+                onClick={() => setIsProfileOpen(true)}
+                title="Profile & connectors"
+                aria-label="Profile & connectors"
+                className="w-9 h-9 rounded-full bg-slate-100 border border-slate-200 flex items-center justify-center text-slate-700 font-semibold text-sm hover:border-slate-400 hover:bg-white hover:shadow-sm transition-all"
+              >
                 {user.name?.charAt(0).toUpperCase() || 'U'}
-              </div>
+              </button>
               <div className="hidden 2xl:block text-left">
                 <p className="text-xs font-semibold text-slate-800 leading-tight">{user.name}</p>
                 <p className="text-[10px] text-slate-400">@{user.username}</p>
@@ -430,6 +439,9 @@ export default function AppNavbar() {
           </div>
         </div>
       )}
+
+      {/* ─── MODAL: Profile → Connectors (Dosti Khata) ─── */}
+      {isProfileOpen && <ProfileModal user={user} onClose={() => setIsProfileOpen(false)} />}
 
       {/* ─── MODAL: Wallet Statement & Transaction History ─── */}
       {isWalletModalOpen && (
