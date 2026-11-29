@@ -10,9 +10,7 @@ import { monthLabel, isMonthKey } from '@/lib/utils/payoutMonths';
  * (made in Dosti Khata: More → Business payout). The key is checked with Dosti Khata before it is
  * saved, kept encrypted, and decides whose tracker a payout lands in. A payout or reverse is sent
  * only with the key of the wallet it came from; nobody who is not connected is ever sent, and no
- * other person's key is ever used (no default / fallback key).
- * (An older server-side link, DOSTI_KHATA_OWNER_ID + DOSTI_KHATA_KEY / DOSTI_KHATA_LINKS, still
- *  counts for that person until he connects or disconnects himself here.)
+ * other person's key is ever used (no default / fallback key, no server-side links).
  *
  *   payout recorded (after approval)  -> POST /api/hook/payout          { id: bz_payout_<tx id>, ... }
  *   payout reversed (after approval)  -> POST /api/hook/payout/reverse  { id: same }
@@ -60,43 +58,18 @@ function openKey(sealed) {
 export const openSavedKey = openKey; // server only: re-check a saved key
 export const hashKey = (key) => crypto.createHash('sha256').update(String(key)).digest('hex');
 
-// Older server-side links (env), one per person
-function envLinks() {
-  const links = new Map();
-  const add = (id, key) => {
-    id = String(id || '').trim().toLowerCase();
-    key = String(key || '').trim();
-    if (/^[a-f0-9]{24}$/.test(id) && DK_KEY_RE.test(key)) links.set(id, key);
-  };
-  add(process.env.DOSTI_KHATA_OWNER_ID, process.env.DOSTI_KHATA_KEY);
-  for (const part of String(process.env.DOSTI_KHATA_LINKS || '').split(/[;,\s]+/)) {
-    const [id, key] = part.split('=');
-    add(id, key);
-  }
-  return links;
-}
-
-/** This wallet's own key ('' = not connected). Never anyone else's. */
+/** This wallet's own key, connected by him in Profile → Connectors ('' = not connected). Never anyone else's. */
 async function keyFor(userId) {
   if (!userId || !baseUrl()) return '';
-  const id = String(userId).toLowerCase();
   try {
-    const link = await DostiLink.findOne({ userId: id }).select('keyEnc off').lean();
-    if (link) {
-      if (link.off) return ''; // he disconnected himself: nothing is sent, not even by an older link
-      const key = openKey(link.keyEnc);
-      if (DK_KEY_RE.test(key)) return key;
-    }
+    const link = await DostiLink.findOne({ userId: String(userId) }).select('keyEnc off').lean();
+    if (!link || link.off) return '';
+    const key = openKey(link.keyEnc);
+    return DK_KEY_RE.test(key) ? key : '';
   } catch (e) {
     console.error('[dosti-khata] link read error:', e?.message || e);
+    return '';
   }
-  return envLinks().get(id) || '';
-}
-
-/** Is there an older server-side link for this person? (shown as "connected" until he acts) */
-export function hasServerLink(userId) {
-  const key = envLinks().get(String(userId || '').toLowerCase());
-  return key ? key.slice(-4) : '';
 }
 
 const hookId = (tx) => `bz_payout_${String(tx._id)}`;

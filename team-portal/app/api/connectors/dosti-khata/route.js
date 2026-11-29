@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { getAuthSession } from '@/lib/auth';
 import DostiLink from '@/lib/models/DostiLink';
-import { DK_KEY_RE, checkDostiKey, sealKey, openSavedKey, hashKey, hasServerLink, dostiStats, resendFailed } from '@/lib/utils/dostiKhata';
+import { DK_KEY_RE, checkDostiKey, sealKey, openSavedKey, hashKey, dostiStats, resendFailed } from '@/lib/utils/dostiKhata';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 60; // a sleeping Dosti Khata server can take ~50 s to wake up
@@ -27,14 +27,12 @@ function tooMany(id) {
 
 async function status(userId) {
   const link = await DostiLink.findOne({ userId }).select('-keyEnc -keyHash').lean();
-  const serverHint = !link ? hasServerLink(userId) : '';
-  const connected = Boolean((link && !link.off && link.hint) || serverHint);
+  const on = Boolean(link && !link.off && link.hint);
   return {
-    connected,
-    hint: link && !link.off ? link.hint : serverHint,
-    connectedAt: link && !link.off ? link.connectedAt : null,
-    verifiedAt: link && !link.off ? link.verifiedAt : null,
-    viaServer: Boolean(serverHint),
+    connected: on,
+    hint: on ? link.hint : '',
+    connectedAt: on ? link.connectedAt : null,
+    verifiedAt: on ? link.verifiedAt : null,
     stats: await dostiStats(userId),
   };
 }
@@ -100,7 +98,6 @@ export async function DELETE(req) {
   try {
     const session = await getAuthSession(req);
     if (!session) return NextResponse.json({ message: 'Unauthorized' }, { status: 401 });
-    // keep a small "off" record: an older server-side link for him is switched off too
     await DostiLink.updateOne(
       { userId: session._id },
       { $set: { keyEnc: '', hint: '', off: true, connectedAt: null, verifiedAt: null }, $unset: { keyHash: 1 } },

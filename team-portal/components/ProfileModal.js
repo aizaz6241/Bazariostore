@@ -110,7 +110,7 @@ function DostiKhataPanel({ st, onState }) {
               <p className="text-sm font-bold text-slate-900">Connected</p>
               <p className="text-[11px] text-slate-600">
                 Key ending <span className="font-mono font-semibold">…{st.hint}</span>
-                {st.verifiedAt ? ` · checked ${fmtDate(st.verifiedAt)}` : st.viaServer ? ' · set up by admin' : ''}
+                {st.verifiedAt ? ` · checked ${fmtDate(st.verifiedAt)}` : ''}
               </p>
             </div>
           </div>
@@ -203,7 +203,7 @@ function DostiKhataPanel({ st, onState }) {
 
       {st?.connected && !editing && (
         <div className="grid grid-cols-3 gap-2">
-          <button type="button" onClick={test} disabled={!!busy || st.viaServer} title={st.viaServer ? 'Paste your key with "Change key" to manage it here' : ''}
+          <button type="button" onClick={test} disabled={!!busy}
             className="py-2 rounded-xl text-[11px] font-semibold border border-slate-200 text-slate-700 hover:bg-slate-50 disabled:opacity-50 flex items-center justify-center gap-1">
             {busy === 'test' ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <RefreshCw className="w-3.5 h-3.5" />} Test
           </button>
