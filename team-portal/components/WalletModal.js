@@ -4,6 +4,7 @@ import React, { useState, useEffect } from 'react';
 import { useLiveRefresh } from '@/components/LiveProvider';
 import { useAuth } from '@/components/AuthProvider';
 import PayoutPanel from '@/components/PayoutPanel';
+import PkrValue from '@/components/PkrValue';
 import {
   X,
   Wallet,
@@ -272,6 +273,7 @@ export default function WalletModal({ isOpen, onClose, memberId = null, title = 
                   <h3 className="text-3xl font-black tracking-tight text-white flex items-baseline gap-1.5">
                     <span>{formatUSDT(balances.balanceUSDT)}</span>
                   </h3>
+                  <PkrValue usdt={balances.balanceUSDT} className="text-emerald-200 mt-0.5" />
                   {(balances.heldForMembersUSDT || 0) > 0 ? (
                     <p className="text-[11px] text-amber-200 mt-1">
                       Full share. Can be taken out now: <strong>{formatUSDT(balances.availableUSDT)}</strong> — {formatUSDT(balances.heldForMembersUSDT)} of

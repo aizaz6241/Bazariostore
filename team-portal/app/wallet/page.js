@@ -4,6 +4,7 @@ import React, { useState, useEffect } from 'react';
 import { useLiveRefresh, LiveBadge } from '@/components/LiveProvider';
 import { PayoutConfirmations } from '@/components/FinanceControls';
 import PayoutPanel from '@/components/PayoutPanel';
+import PkrValue from '@/components/PkrValue';
 import WalletHistory from '@/components/WalletHistory';
 import {
   Wallet,
@@ -195,6 +196,7 @@ export default function WalletPage() {
               <h2 className="text-3xl sm:text-4xl font-black tracking-tight text-white">
                 {formatUSDT(balances.balanceUSDT)}
               </h2>
+              <PkrValue usdt={balances.balanceUSDT} className="text-emerald-200 mt-0.5" />
               {(balances.heldForMembersUSDT || 0) > 0 ? (
                 <p className="text-xs text-amber-200 mt-1">
                   This is your full share. You can take out <strong>{formatUSDT(balances.availableUSDT)}</strong> now:{' '}

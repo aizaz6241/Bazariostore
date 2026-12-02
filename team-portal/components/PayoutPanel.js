@@ -106,7 +106,8 @@ export default function PayoutPanel({ memberId = null, viewerIsAdmin = false, is
 
   const balances = wallet?.balances || {};
   const available = r2(balances.availableUSDT ?? balances.balanceUSDT ?? 0);
-  const m = byMonth.get(monthKey) || { earned: 0, deducted: 0, paid: 0, net: 0, left: 0, payouts: [] };
+  const m = byMonth.get(monthKey) || { earned: 0, deducted: 0, paid: 0, reserved: 0, settled: 0, net: 0, left: 0, payouts: [] };
+  const hasReserve = Math.abs(m.reserved || 0) > 0.004;
   const suggested = mode === 'month' ? floor2(Math.min(m.left, available)) : floor2(available);
 
   // Every time the month or the type changes, the amount is filled in again
@@ -277,10 +278,18 @@ export default function PayoutPanel({ memberId = null, viewerIsAdmin = false, is
 
           {/* What is due */}
           {mode === 'month' ? (
-            <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
+            <div className={`grid grid-cols-2 gap-2.5 ${hasReserve ? 'lg:grid-cols-5' : 'lg:grid-cols-4'}`}>
               <Figure label="Earned in month" value={usdt(m.earned)} tone="green" hint="Deposit shares + bonuses" />
               <Figure label="Deducted" value={usdt(m.deducted)} tone="red" hint="Seller withdrawals + bonus costs" />
               <Figure label="Already paid" value={usdt(m.paid)} tone="blue" hint={`${m.payouts.length} payout${m.payouts.length === 1 ? '' : 's'} for this month`} />
+              {hasReserve && (
+                <Figure
+                  label="Put in reserve"
+                  value={usdt(m.reserved)}
+                  tone="blue"
+                  hint={m.reserved > 0 ? 'Your half, moved to the reserve pool' : 'Came back from the reserve'}
+                />
+              )}
               <Figure label="Left for this month" value={usdt(m.left)} hint={`Net ${usdt(m.net)}`} />
             </div>
           ) : (
@@ -293,6 +302,12 @@ export default function PayoutPanel({ memberId = null, viewerIsAdmin = false, is
 
           {/* Small notes that matter */}
           <div className="space-y-1.5">
+            {mode === 'month' && (m.settled || 0) > 0.004 && (
+              <p className="text-[11px] text-slate-600 bg-slate-50 border border-slate-200 rounded-xl px-3 py-2">
+                {usdt(m.settled)} of {monthLabel(monthKey)} was already paid out with another month&apos;s payout (a small line of the next
+                month was in the wallet on payout day), so it is not counted as left.
+              </p>
+            )}
             {running && (
               <p className="text-[11px] text-amber-800 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2 flex gap-2">
                 <AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-0.5" />

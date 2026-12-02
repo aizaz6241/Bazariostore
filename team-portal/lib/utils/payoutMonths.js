@@ -99,27 +99,48 @@ export function cleanForMonth(value) {
 const round2 = (n) => Math.round((Number(n) || 0) * 100) / 100;
 
 /**
+ * Which month a reserve move counts for. Money is put into the reserve together with the payout
+ * (1–2 December, for November), so a move on the 1st–10th counts for the month before — the same
+ * rule as an unlabelled payout. Any other day: its own month.
+ */
+export function reserveMonthKey(date, firstKey) {
+  const d = new Date(date);
+  let key = monthKeyOf(d);
+  if (d.getDate() <= OLD_PAYOUT_LAST_DAY) key = addMonths(key, -1);
+  if (firstKey && key < firstKey) key = firstKey;
+  return key;
+}
+
+/**
  * Month by month for one wallet, from its statement (all time; GET /api/wallet?period=all).
  *   earned   = share of deposits + milestone bonuses in that month
  *   deducted = share of seller withdrawals + bonus costs in that month
  *   paid     = payouts counted for that month (its label, or the rule above)
+ *   reserved = put into the reserve for that month (minus what came back from the reserve)
  *   left     = what is still to pay for that month (never below 0)
- * Reserve moves are left out: they move the balance but are neither earned nor paid.
+ *
+ * The wallet is one pot: when a payout takes a little more than its own month (because a small
+ * line of the next month was already in the wallet, or the other way round), that extra settles
+ * what an older month still had open — oldest first. So two months never show a small "left"
+ * that was in fact already paid out in the other month.
  * Display only: the wallet balance on the server is what limits a payout.
  */
 export function walletMonths(transactions, firstKey) {
   const map = new Map();
   const at = (key) => {
-    if (!map.has(key)) map.set(key, { key, earned: 0, deducted: 0, paid: 0, payouts: [] });
+    if (!map.has(key)) map.set(key, { key, earned: 0, deducted: 0, paid: 0, reserved: 0, payouts: [] });
     return map.get(key);
   };
   for (const tx of transactions || []) {
     if ((tx.currency || 'USDT') !== 'USDT') continue;
     const cat = String(tx.category || '');
-    if (cat.startsWith('reserve_') || cat === 'payout_reversed' || tx.type === 'activity') continue;
+    if (cat === 'payout_reversed' || tx.type === 'activity') continue;
     const amount = Number(tx.amount) || 0;
     if (!(amount > 0)) continue;
-    if (cat === 'payout_withdrawal') {
+    if (cat.startsWith('reserve_')) {
+      // reserve_to takes money out of the wallet; reserve_from / reserve_return bring it back
+      at(reserveMonthKey(tx.date, firstKey)).reserved += cat === 'reserve_to' ? amount : -amount;
+    } else if (cat === 'payout_withdrawal') {
       const { key, auto } = payoutMonthKey({ date: tx.date, forMonth: tx.forMonth, gift: tx.gift }, firstKey);
       const m = at(key);
       m.paid += amount;
@@ -130,12 +151,34 @@ export function walletMonths(transactions, firstKey) {
       at(movementMonthKey(tx.date, firstKey)).deducted += amount;
     }
   }
-  for (const m of map.values()) {
+
+  // Exact (unrounded) open amount of each month; a month that took out more than it had gives
+  // that extra to the oldest months that are still open.
+  const ordered = [...map.values()].sort((a, b) => (a.key < b.key ? -1 : 1));
+  let extra = 0;
+  for (const m of ordered) {
+    m.open = m.earned - m.deducted - m.paid - m.reserved;
+    m.settled = 0;
+    if (m.open < 0) extra += -m.open;
+  }
+  for (const m of ordered) {
+    if (!(extra > 0) || !(m.open > 0)) continue;
+    const use = Math.min(extra, m.open);
+    m.settled = use;
+    m.open -= use;
+    extra -= use;
+  }
+
+  for (const m of ordered) {
     m.earned = round2(m.earned);
     m.deducted = round2(m.deducted);
     m.paid = round2(m.paid);
+    m.reserved = round2(m.reserved);
     m.net = round2(m.earned - m.deducted);
-    m.left = round2(Math.max(0, m.net - m.paid));
+    m.settled = round2(m.settled);
+    const left = Math.max(0, m.open);
+    m.left = left < 0.005 ? 0 : round2(left);
+    delete m.open;
     m.payouts.sort((a, b) => new Date(a.date) - new Date(b.date));
   }
   return map;
